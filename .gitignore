@@ -1,0 +1,5 @@
+__pycache__/
+.build/
+# evaluate.py writes this on every run; keep milestone reports in results/ instead
+score.json
+score_modal.json
