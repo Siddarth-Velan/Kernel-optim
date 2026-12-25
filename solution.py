@@ -112,3 +112,58 @@ def gated_rmsnorm(x, z, weight, eps):
     return y
     
 
+
+
+from gdnbench.backbone import SlotBackbone
+from gdnbench.slots import Slots
+
+
+class Backbone(SlotBackbone):
+    def __init__(self, weights, dims):
+        super().__init__(weights, dims, Slots(conv1d_prefill, conv1d_decode, gdn_prefill, gdn_decode, gated_rmsnorm))
+        self.graphs = {}
+        self.static = None
+
+    def prefill(self, input_ids, max_len):
+        self.cache = None
+        self.cache = self.model.new_cache(input_ids.shape[0], max_len)
+        logits = self.model.forward(input_ids, self.cache, self.slots)[:, -1]
+        self._load_static(input_ids.shape[0], max_len)
+        return logits
+
+    def decode(self, input_ids):
+        if self.static is None:
+            return self.model.forward(input_ids[:, None], self.cache, self.slots)[:, -1]
+        self.static["ids"].copy_(input_ids)
+        self.static["pos"].fill_(self.cache.length)
+        self.graphs[self.static["key"]].replay()
+        self.cache.length += 1
+        return self.static["logits"]
+
+    def _load_static(self, batch, max_len):
+        pass
+
+    def _alloc_static(self, batch, max_len):
+        d = self.model.dims
+        dev, dt = self.model.device, self.model.dtype
+        st = {
+            "key": (batch, max_len),
+            "ids": torch.zeros(batch, dtype=torch.long, device=dev),
+            "pos": torch.zeros(1, dtype=torch.long, device=dev),
+            "logits": torch.empty(batch, d.vocab, dtype=dt, device=dev),
+            "conv": {}, "ssm": {}, "k": {}, "v": {},
+        }
+        for i in d.gdn_layers:
+            st["conv"][i] = torch.zeros(batch, d.conv_dim, d.conv_k, dtype=dt, device=dev)
+            st["ssm"][i] = torch.zeros(batch, d.lin_heads, d.lin_dk, d.lin_dv, dtype=torch.float32, device=dev)
+        for i in d.attn_layers:
+            st["k"][i] = torch.zeros(batch, d.n_kv_heads, max_len, d.head_dim, dtype=dt, device=dev)
+            st["v"][i] = torch.zeros_like(st["k"][i])
+            
+        return st
+
+    def _step(self):
+        pass
+
+    def _capture(self, key):
+        pass
