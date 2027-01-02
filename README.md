@@ -8,12 +8,11 @@ IICPC Winter AI Hackathon 2026, GPU Inference Optimisation track.
 - `LOG.md`: development log with measurements. `results/`: evaluator reports at each milestone.
 
 ## Run
-Place this directory inside the organisers' handout, next to `evaluate.py`, then:
 
     pip install -r requirements.txt          # the handout's requirements
     python evaluate.py my_submission         # add --share-weights on GPUs with 8 GB or less
 
-## Status (laptop RTX 5060, `--quick`; scoring runs on an L4)
+## Status
 | part | implementation | speedup |
 |---|---|---|
 | conv1d_prefill | Triton, 16 x 128 tiles, shifted masked loads | 27.0x |
